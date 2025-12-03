@@ -29,12 +29,10 @@ export synchronize
 
 ilog2(n::T) where {T <: Integer} = sizeof(T) * 8 - 1 - leading_zeros(n)
 
-default_stream() = default_stream(default_backend())
-
-create_stream() = create_stream(default_backend())
+function default_stream end
 
 @kwdef mutable struct LaunchSpec{Backend}
-    stream = default_stream(Backend())
+    stream = default_stream(Backend)
     threads = 0
     blocks = 0
     shmem_size::Int = -1
@@ -48,6 +46,12 @@ default_float(::Any) = Float64
 shared(x::AbstractArray) = shared(default_backend(), x)
 
 sync_workgroup() = sync_workgroup(default_backend())
+
+array_type() = array_type(default_backend())
+
+array(x::AbstractArray) = array(default_backend(), x)
+
+to_host(x::AbstractArray) = convert(Base.Array, x)
 
 default_float() = default_float(default_backend())
 
@@ -98,23 +102,18 @@ reduce_workspace() = reduce_workspace(default_backend(), default_float()())
 
 reduce_workspace(init::T) where {T} = reduce_workspace(default_backend(), init)
 
-@kwdef mutable struct ParallelReduce{Backend, T, Op, Dim}
-    dims::Dim = zeros(Int, Dim)
+@kwdef mutable struct ParallelReduce{Backend, T, Op}
+    dims::AllDims = 0
     op::Op = () -> nothing
     init::T = default_init(T, op)
-    stream = default_stream(Backend())
+    stream = default_stream(Backend)
     sync::Bool = true
     workspace::ReduceWorkspace = reduce_workspace(Backend(), init)
 end
 
-@inline function ParallelReduce{Backend, T}(; dims, op, kw...) where {Backend, T}
-    ParallelReduce{Backend, T, typeof(op), typeof(dims)}(; dims = dims, op = op, kw...)
-end
-
 @inline function reducer(; type = nothing, dims, op = +, init = nothing)
     _init = _resolve_init_type(op, type, init)
-    ParallelReduce{
-        typeof(default_backend()), typeof(_init), typeof(op), typeof(dims)}(;
+    ParallelReduce{typeof(default_backend()), typeof(_init), typeof(op)}(;
         dims = dims, op = op, init = _init)
 end
 
@@ -172,7 +171,7 @@ end
         dims::AllDims, x...; type = nothing, op = +,
         init = nothing) where {TBackend}
     _init = _resolve_init_type(op, type, init)
-    reducer = ParallelReduce{TBackend, typeof(_init), typeof(op), typeof(dims)}(;
+    reducer = ParallelReduce{TBackend, typeof(_init), typeof(op)}(;
         dims = dims,
         op = op,
         init = _init,

@@ -1,6 +1,6 @@
 name = "JACC"
 uuid = "0979c8fe-16a4-4796-9b82-89a9f10403ea"
-version = "0.6.0"
+version = "0.5.0"
 authors = [
     "pedrovalerolara <valerolarap@ornl.gov>", 
     "williamfgc <williamfgc@yahoo.com>",
@@ -23,10 +23,10 @@ CUDAExt = ["CUDA"]
 oneAPIExt = ["oneAPI"]
 
 [compat]
-AMDGPU = "2"
-Atomix = "1"
-CUDA = "5"
-Pkg = "1.11"
-Preferences = "1.4"
-julia = "1.11"
+AMDGPU = ">=2"
+Atomix = ">=1.0.1"
+CUDA = ">=5"
+Pkg = ">=1.11.0"
+Preferences = ">=1.4.0"
+julia = ">=1.11"
 oneAPI = "=2.4"
