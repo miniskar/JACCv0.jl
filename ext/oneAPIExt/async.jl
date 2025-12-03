@@ -62,7 +62,7 @@ end
 function JACC.Async.parallel_reduce(::oneAPIBackend, id::Integer,
         dims::JACC.IDims, op::Callable, f::Callable, x...; init)
     set_relative_device!(id)
-    reducer = JACC.ParallelReduce{oneAPIBackend, typeof(init)}(;
+    reducer = JACC.ParallelReduce{oneAPIBackend, typeof(init), typeof(op)}(;
         dims = dims, op = op, init = init, sync = false)
     reducer(f, x...)
     ret = reducer.workspace.ret
