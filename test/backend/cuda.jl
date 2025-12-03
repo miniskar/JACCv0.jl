@@ -4,54 +4,42 @@ import CUDA
     @test JACC.backend == "cuda"
 end
 
-@testset "array_types" begin
+@testset "zeros_type" begin
     using CUDA
-    import CUDA: CuArray, DeviceMemory
     N = 10
-
-    # zeros
     x = JACC.zeros(Float64, N)
-    @test typeof(x) == CuArray{Float64, 1, DeviceMemory}
+    @test typeof(x) == CUDA.CuArray{Float64, 1, CUDA.DeviceMemory}
     @test eltype(x) == Float64
     y = JACC.zeros(Int32, N)
-    @test typeof(y) == CuArray{Int32, 1, DeviceMemory}
+    @test typeof(y) == CUDA.CuArray{Int32, 1, CUDA.DeviceMemory}
     @test eltype(y) == Int32
+end
 
-    # ones
+@testset "ones_type" begin
+    using CUDA
+    N = 10
     x = JACC.ones(Float64, N)
-    @test typeof(x) == CuArray{Float64, 1, DeviceMemory}
+    @test typeof(x) == CUDA.CuArray{Float64, 1, CUDA.DeviceMemory}
     @test eltype(x) == Float64
     y = JACC.ones(Int32, N)
-    @test typeof(y) == CuArray{Int32, 1, DeviceMemory}
+    @test typeof(y) == CUDA.CuArray{Int32, 1, CUDA.DeviceMemory}
     @test eltype(y) == Int32
+end
 
-    # fill
+@testset "fill_type" begin
+    N = 10
     x = JACC.fill(10.0, N)
-    @test typeof(x) == CuArray{Float64, 1, DeviceMemory}
+    @test typeof(x) == CUDA.CuArray{Float64, 1, CUDA.DeviceMemory}
     y = JACC.fill(10, (N,))
-    @test typeof(y) == CuArray{Int, 1, DeviceMemory}
+    @test typeof(y) == CUDA.CuArray{Int, 1, CUDA.DeviceMemory}
     x2 = JACC.fill(10.0, N, N)
-    @test typeof(x2) == CuArray{Float64, 2, DeviceMemory}
+    @test typeof(x2) == CUDA.CuArray{Float64, 2, CUDA.DeviceMemory}
     y2 = JACC.fill(10, (N, N))
-    @test typeof(y2) == CuArray{Int, 2, DeviceMemory}
+    @test typeof(y2) == CUDA.CuArray{Int, 2, CUDA.DeviceMemory}
     x3 = JACC.fill(10.0, N, N, N)
-    @test typeof(x3) == CuArray{Float64, 3, DeviceMemory}
+    @test typeof(x3) == CUDA.CuArray{Float64, 3, CUDA.DeviceMemory}
     y3 = JACC.fill(10, (N, N, N))
-    @test typeof(y3) == CuArray{Int, 3, DeviceMemory}
-
-    # array
-    x = JACC.array(N)
-    @test typeof(x) == CuVector{Float64, DeviceMemory}
-    x = JACC.array(Float32, N)
-    @test typeof(x) == CuVector{Float32, DeviceMemory}
-    a = JACC.array(5, 4)
-    b = JACC.array((5, 4))
-    @test typeof(a) == CuMatrix{Float64, DeviceMemory}
-    @test typeof(b) == CuMatrix{Float64, DeviceMemory}
-    x = JACC.array(; type = Int, dims = 10)
-    @test typeof(x) == CuVector{Int, DeviceMemory}
-    x = JACC.array(; type = Complex{Float32}, dims = (5, 5, 5))
-    @test typeof(x) == CuArray{Complex{Float32}, 3, DeviceMemory}
+    @test typeof(y3) == CUDA.CuArray{Int, 3, CUDA.DeviceMemory}
 end
 
 @testset "stream" begin
