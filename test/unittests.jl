@@ -1,6 +1,62 @@
 import LinearAlgebra
 using ..JACCTestCommon: axpy, dot, seq_axpy, seq_dot
 
+@testset "array" begin
+    # zeros
+    N = 10
+    x = JACC.zeros(N)
+    @test eltype(x) == FloatType
+    @test zeros(N)≈JACC.to_host(x) rtol=1e-5
+
+    function add_one(i, x)
+        @inbounds x[i] += 1
+    end
+
+    JACC.parallel_for(N, add_one, x)
+    @test ones(N)≈JACC.to_host(x) rtol=1e-5
+
+    # ones
+    N = 10
+    x = JACC.ones(N)
+    @test eltype(x) == FloatType
+    @test ones(N)≈JACC.to_host(x) rtol=1e-5
+
+    function minus_one(i, x)
+        @inbounds x[i] -= 1
+    end
+
+    JACC.parallel_for(N, minus_one, x)
+    @test zeros(N)≈JACC.to_host(x) rtol=1e-5
+
+    # fill
+    N = 10
+    x = JACC.fill(10.0, N)
+    @test fill(10.0, N)≈JACC.to_host(x) rtol=1e-5
+    fill!(x, 22.2)
+    @test fill(22.2, N)≈JACC.to_host(x) rtol=1e-5
+
+    # array
+    x = JACC.array(10)
+    @test ndims(x) == 1
+    @test length(x) == 10
+    @test eltype(x) == JACC.default_float()
+    x = JACC.array(Float32, 10)
+    @test size(x) == (10,)
+    @test eltype(x) == Float32
+    a = JACC.array(5, 4)
+    b = JACC.array((5, 4))
+    @test ndims(a) == 2
+    @test size(a) == size(b)
+    @test eltype(a) == JACC.default_float()
+    x = JACC.array(; type = Int, dims = 10)
+    @test eltype(x) == Int
+    @test ndims(x) == 1
+    x = JACC.array(; type = Complex{Float32}, dims = (5, 5, 5))
+    @test ndims(x) == 3
+    @test eltype(x) == Complex{Float32}
+    @test size(x) == (5, 5, 5)
+end
+
 @testset "VectorAddLambda" begin
     function f(i, a)
         @inbounds a[i] += 5.0
@@ -13,7 +69,7 @@ using ..JACCTestCommon: axpy, dot, seq_axpy, seq_dot
     a = round.(rand(Float32, dims) * 100)
     a_expected = a .+ 5.0
 
-    a_device = JACC.array(a)
+    a_device = JACC.to_device(a)
     JACC.parallel_for(N, f, a_device)
 
     @test JACC.to_host(a_device)≈a_expected rtol=1e-5
@@ -28,50 +84,14 @@ end
     y = round.(rand(Float32, N) * 100)
     alpha = 2.5
 
-    x_device = JACC.array(x)
-    y_device = JACC.array(y)
+    x_device = JACC.to_device(x)
+    y_device = JACC.to_device(y)
     JACC.parallel_for(N, axpy, alpha, x_device, y_device)
 
     x_expected = x
     seq_axpy(N, alpha, x_expected, y)
 
     @test JACC.to_host(x_device)≈x_expected rtol=1e-1
-end
-
-@testset "zeros" begin
-    N = 10
-    x = JACC.zeros(N)
-    @test eltype(x) == FloatType
-    @test zeros(N)≈JACC.to_host(x) rtol=1e-5
-
-    function add_one(i, x)
-        @inbounds x[i] += 1
-    end
-
-    JACC.parallel_for(N, add_one, x)
-    @test ones(N)≈JACC.to_host(x) rtol=1e-5
-end
-
-@testset "ones" begin
-    N = 10
-    x = JACC.ones(N)
-    @test eltype(x) == FloatType
-    @test ones(N)≈JACC.to_host(x) rtol=1e-5
-
-    function minus_one(i, x)
-        @inbounds x[i] -= 1
-    end
-
-    JACC.parallel_for(N, minus_one, x)
-    @test zeros(N)≈JACC.to_host(x) rtol=1e-5
-end
-
-@testset "fill" begin
-    N = 10
-    x = JACC.fill(10.0, N)
-    @test fill(10.0, N)≈JACC.to_host(x) rtol=1e-5
-    fill!(x, 22.2)
-    @test fill(22.2, N)≈JACC.to_host(x) rtol=1e-5
 end
 
 # using Cthulhu
@@ -85,9 +105,9 @@ end
     # Generate random vectors x and y of length N for the interval [0, 100]
     alpha = 2.5
 
-    x = JACC.array(round.(rand(Float32, N) * 100))
-    y = JACC.array(round.(rand(Float32, N) * 100))
-    counter = JACC.array(Int32[0])
+    x = JACC.to_device(round.(rand(Float32, N) * 100))
+    y = JACC.to_device(round.(rand(Float32, N) * 100))
+    counter = JACC.to_device(Int32[0])
     JACC.parallel_for(N, axpy_counter!, alpha, x, y, counter)
 
     @test JACC.to_host(counter)[1] == N
@@ -107,7 +127,7 @@ end
 end
 
 @testset "reduce" begin
-    a = JACC.array([1 for i in 1:10])
+    a = JACC.to_device([1 for i in 1:10])
     @test JACC.parallel_reduce(a) == 10
     @test JACC.parallel_reduce(min, a) == 1
     reducer = JACC.reducer(; type = eltype(a), dims = JACC.array_size(a), op = +)
@@ -125,7 +145,7 @@ end
 
     SIZE = 1000
     ah = randn(FloatType, SIZE)
-    ad = JACC.array(ah)
+    ad = JACC.to_device(ah)
     mxd = JACC.parallel_reduce(SIZE, (i, a) -> a[i], ad; op = max, init = -Inf)
     @test mxd == maximum(ah)
     mxd = JACC.parallel_reduce(max, ad)
@@ -136,7 +156,7 @@ end
     @test mnd == minimum(ah)
 
     ah2 = randn(FloatType, (SIZE, SIZE))
-    ad2 = JACC.array(ah2)
+    ad2 = JACC.to_device(ah2)
     mxd = JACC.parallel_reduce(
         (SIZE, SIZE), (i, j, a) -> a[i, j], ad2; op = max, init = -Inf)
     @test mxd == maximum(ah2)
@@ -152,8 +172,8 @@ end
     x = round.(rand(Float64, SIZE, SIZE) * 100)
     y = round.(rand(Float64, SIZE, SIZE) * 100)
     alpha = 2.5
-    dx = JACC.array(x)
-    dy = JACC.array(y)
+    dx = JACC.to_device(x)
+    dy = JACC.to_device(y)
     res = JACC.parallel_reduce((SIZE, SIZE), dot, dx, dy)
     @test res≈seq_dot(SIZE, SIZE, x, y) rtol=1e-1
 end
@@ -162,7 +182,7 @@ end
     for N in 3:7
         dims = ntuple(_->3, N)
         ah = randn(FloatType, dims)
-        ad = JACC.array(ah)
+        ad = JACC.to_device(ah)
         reducer = JACC.reducer(FloatType, dims)
         reducer(ad)
         @test JACC.get_result(reducer) ≈ sum(ah)
@@ -195,7 +215,7 @@ end
     dims = (N)
     a = round.(rand(Float32, dims) * 100)
     a_expected = a .+ 5.0
-    a_device = JACC.array(a)
+    a_device = JACC.to_device(a)
     JACC.parallel_for(JACC.launch_spec(; threads = 1000), N, a_device) do i, a
         @inbounds a[i] += 5.0
     end
@@ -486,13 +506,13 @@ end
     a = round.(rand(Float32, N) * 100)
     a_expected = a .+ 5.0
 
-    a_device = JACC.array(a)
+    a_device = JACC.to_device(a)
     JACC.parallel_for(N, a_device) do i, a
         @inbounds a[i] += 5.0
     end
     @test JACC.to_host(a_device)≈a_expected rtol=1e-5
 
-    a_device = JACC.array(a)
+    a_device = JACC.to_device(a)
     res = JACC.parallel_reduce(N, a_device) do i, a
         a[i] * a[i]
     end
@@ -539,7 +559,7 @@ end
     N = 100
     a = round.(rand(Float32, N) * 100)
     a_expected = a .+ 5.0
-    a_device = JACC.array(a)
+    a_device = JACC.to_device(a)
     JACC.parallel_for(JACC.launch_spec(; threads = 1000), N, a_device) do i, a
         @inbounds a[i] += 5.0
     end
@@ -727,12 +747,12 @@ end
     w = ones(9)
     t = 1.0
 
-    df = JACC.array(f)
-    df1 = JACC.array(f1)
-    df2 = JACC.array(f2)
-    dcx = JACC.array(cx)
-    dcy = JACC.array(cy)
-    dw = JACC.array(w)
+    df = JACC.to_device(f)
+    df1 = JACC.to_device(f1)
+    df2 = JACC.to_device(f2)
+    dcx = JACC.to_device(cx)
+    dcy = JACC.to_device(cy)
+    dw = JACC.to_device(w)
 
     JACC.parallel_for(
         (SIZE, SIZE), lbm_kernel, df, df1, df2, t, dw, dcx, dcy, SIZE)
@@ -877,7 +897,7 @@ if JACC.backend != "amdgpu"
         copyto!(r, r_old)
 
         JACC.Async.parallel_for(1, SIZE, matvecmul, a0, a1, a2, p, s1, SIZE)
-        
+
         alpha1 = JACC.Async.parallel_reduce(1, SIZE, dot, p, s1)
         alpha0 = JACC.Async.parallel_reduce(2, SIZE, dot, r, r)
         JACC.Async.synchronize()
@@ -889,7 +909,7 @@ if JACC.backend != "amdgpu"
         JACC.Async.parallel_for(1, SIZE, axpy, alpha, x, p)
         JACC.Async.parallel_for(2, SIZE, axpy, negative_alpha, r, s2)
         JACC.Async.synchronize()
-        
+
         beta1 = JACC.Async.parallel_reduce(1, SIZE, dot, r_old, r_old)
         beta0 = JACC.Async.parallel_reduce(2, SIZE, dot, r, r)
         JACC.Async.synchronize()
@@ -901,7 +921,7 @@ if JACC.backend != "amdgpu"
         ccond = JACC.Async.parallel_reduce(2, SIZE, dot, r, r)
         JACC.Async.synchronize()
         cond = JACC.to_host(ccond)[]
-  
+
         copyto!(p, r_aux)
     end
     @test cond[1, 1] <= 1e-14
